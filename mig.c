@@ -22,7 +22,6 @@
 int devices[64];
 int device_count = 0;
 
-FILE *allowed_devices = NULL;
 FILE *gres = NULL;
 
 unsigned int get_minor_from_proc_cap_file(char *path)
@@ -88,6 +87,10 @@ int analyze_mig_device(int gpu_index, int mig_index, nvmlDevice_t device, unsign
     unsigned int c_device_cap;
     unsigned int g_device_cap;
 
+    char hostname[1024];
+    hostname[1023] = '\0';
+    gethostname(hostname, 1023);
+    
     if (nvmlDeviceGetMigDeviceHandleByIndex(device, mig_index, &mig_device) != NVML_SUCCESS)
     {
         /* no more devices */
@@ -140,6 +143,7 @@ int analyze_mig_device(int gpu_index, int mig_index, nvmlDevice_t device, unsign
     
     c_device_cap = get_minor_from_proc_cap_file(c_cap_proc_path);
     g_device_cap = get_minor_from_proc_cap_file(g_cap_proc_path);
+
     
     if (!device_already_found(g_device_cap))
     {
@@ -152,21 +156,20 @@ int analyze_mig_device(int gpu_index, int mig_index, nvmlDevice_t device, unsign
             c_device_cap);
     	
         fprintf(gres,"# GPU %d MIG %d %s\n", gpu_index, mig_index, g_cap_proc_path);
-        fprintf(gres,"Name=gpu Type=%s File=%s\n\n", device_name, g_cap_dev_path);
+        fprintf(gres,"  - File: %s\n    Name: gpu\n    NodeName: %s\n    Type: %s\n\n", g_cap_dev_path, hostname, device_name);
     	
         add_device(g_device_cap);
     }
-    
-    if (!device_already_found(c_device_cap))
-    {
-        snprintf(c_cap_dev_path, sizeof(c_cap_dev_path),
-            "/dev/nvidia-caps/nvidia-cap%d", c_device_cap);
-    
-        fprintf(allowed_devices, "# GPU %d MIG %s\n", gpu_index, c_cap_proc_path);
-        fprintf(allowed_devices, "%s\n\n", c_cap_dev_path);
-        add_device(c_device_cap);
-    }
-    
+    // Causes segfault for some reason.  What is this? 
+    //if (!device_already_found(c_device_cap))
+    //{
+    //    fprintf(stderr, "%d", c_device_cap);
+    //    snprintf(c_cap_dev_path, sizeof(c_cap_dev_path),
+    //        "/dev/nvidia-caps/nvidia-cap%d", c_device_cap);
+    //
+    //    add_device(c_device_cap);
+    //}
+    //
     return 0;
 }
 
@@ -183,11 +186,13 @@ int analyze_gpu(int gpu_index) {
         fprintf(stderr, "Error in nvmlDeviceGetHandleByIndex()\n");
         exit(-1);	
     }
-    if (nvmlDeviceGetName(device, name, sizeof(name)) != NVML_SUCCESS)
-    {
-        fprintf(stderr, "Error in nvmlDeviceGetName()\n");
-        exit(-1);	
-    }
+
+    // Doesn't work, but name is never used.
+//    if (nvmlDeviceGetName(device, name, sizeof(name)) != NVML_SUCCESS)
+//   {
+//       fprintf(stderr, "Error in nvmlDeviceGetName()\n");
+//       exit(-1);	
+//   }
     if (nvmlDeviceGetMinorNumber(device, &device_minor) != NVML_SUCCESS)
     {
         fprintf(stderr, "Error in nvmlDeviceGetMinorNumber()\n");
@@ -198,11 +203,15 @@ int analyze_gpu(int gpu_index) {
         fprintf(stderr, "Error in nvmlDeviceGetMaxMigDeviceCount()\n");
         exit(-1);	
     }
-    
+
+    char hostname[1024];
+    hostname[1023] = '\0';
+    gethostname(hostname, 1023);
+   
     if (max_mig == 0)
     {
         fprintf(gres, "# GPU %d\n", gpu_index);
-        fprintf(gres, "Name=gpu Type=ampere File=/dev/nvidia%d\n\n", device_minor);
+        fprintf(gres,"  - File: /dev/nvidia%d\n    Name: gpu\n    NodeName: %s\n    Type: ampere\n\n", device_minor, hostname);
         return 0;
     }
     
@@ -216,8 +225,6 @@ int analyze_gpu(int gpu_index) {
     {
         if (!device_already_found(device_minor))
 	{
-            fprintf(allowed_devices, "# GPU %d\n", device_minor);
-            fprintf(allowed_devices, "/dev/nvidia%d\n\n", device_minor);
     	    add_device(gpu_index);
         }
     
@@ -235,15 +242,9 @@ int main(int argc, char *argv)
     
     memset(devices, 0, sizeof(devices));
     
-    if ((gres = fopen("gres.conf", "w")) == NULL)
+    if ((gres = fopen("gres.yml", "w")) == NULL)
     {
-        fprintf(stderr, "Could not open gres.conf for writing\n");
-        exit(-1);
-    }
-    
-    if ((allowed_devices = fopen("cgroup_allowed_devices_file.conf", "w")) == NULL)
-    {
-        fprintf(stderr, "Could not open cgroup_allowed_devices_file.conf for writing\n");
+        fprintf(stderr, "Could not open gres.yml for writing\n");
         exit(-1);
     }
     
@@ -256,14 +257,7 @@ int main(int argc, char *argv)
         analyze_gpu(i);
     }
     
-    fprintf(allowed_devices, "/dev/null\n");
-    fprintf(allowed_devices, "/dev/urandom\n");
-    fprintf(allowed_devices, "/dev/zero\n");
-    fprintf(allowed_devices, "/dev/cpu/*/*\n");
-    fprintf(allowed_devices, "/dev/pts/*\n");
-    
     fclose(gres);
-    fclose(allowed_devices);
 
     fprintf(stdout, "Success\n");
     return 0;
