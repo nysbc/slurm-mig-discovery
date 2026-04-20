@@ -71,21 +71,27 @@ $ ls
 gres.yml  LICENSE  mig  mig.c  README.md
 ```
 
-The contents of the files can be viewed and tweaked. Ror example, sites can change the Type attribute of the MIG devices to something more consistent with the system or  change the default list of cgroup's allowed devices:
+The contents of the files can be viewed and tweaked. For example, sites can change the Type attribute of the MIG devices to something more consistent with the system or  change the default list of cgroup's allowed devices:
 
 ```
-$ cat gres.conf
-# GPU 0 MIG 0 /proc/driver/nvidia/capabilities/gpu0/mig/gi2/access
-Name=gpu Type=4g.24gb File=/dev/nvidia-caps/nvidia-cap21
+jpellman@emgsoftbuild:~/23196/slurm-mig-discovery$ head -n 18 gres.yml 
+# GPU 0 MIG 0 /proc/driver/nvidia/capabilities/gpu0/mig/gi3/access
+  - File: /dev/nvidia-caps/nvidia-cap30
+    Name: gpu
+    NodeName: semc-gpu34
+    Type: 1g.24gb
 
-# GPU 0 MIG 1 /proc/driver/nvidia/capabilities/gpu0/mig/gi7/access
-Name=gpu Type=1g.6gb File=/dev/nvidia-caps/nvidia-cap66
+# GPU 0 MIG 1 /proc/driver/nvidia/capabilities/gpu0/mig/gi4/access
+  - File: /dev/nvidia-caps/nvidia-cap39
+    Name: gpu
+    NodeName: semc-gpu34
+    Type: 1g.24gb
 
-# GPU 0 MIG 2 /proc/driver/nvidia/capabilities/gpu0/mig/gi8/access
-Name=gpu Type=1g.6gb File=/dev/nvidia-caps/nvidia-cap75
-
-# GPU 0 MIG 3 /proc/driver/nvidia/capabilities/gpu0/mig/gi9/access
-Name=gpu Type=1g.6gb File=/dev/nvidia-caps/nvidia-cap84
+# GPU 0 MIG 2 /proc/driver/nvidia/capabilities/gpu0/mig/gi5/access
+  - File: /dev/nvidia-caps/nvidia-cap48
+    Name: gpu
+    NodeName: semc-gpu34
+    Type: 1g.24gb
 ```
 
 ## 3) Update Slurm configuration from newly created files.
