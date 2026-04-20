@@ -1,3 +1,2 @@
 mig
-gres.conf
-cgroup_allowed_devices_file.conf
+gres.yml

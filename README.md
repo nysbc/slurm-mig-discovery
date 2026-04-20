@@ -11,14 +11,15 @@ The following steps show how to use the Mig Detection program and use a single A
 Build the MIG detection program with a single command. Note that Cuda and gcc need to be [installed](https://developer.nvidia.com/cuda-downloads) for the program to build correctly:
 
 ```
-$ gcc -g -o mig -I/usr/local/cuda/include -I/usr/cuda/include mig.c -lnvidia-ml
+sudo ln -s /usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1 /usr/lib/x86_64-linux-gnu/libnvidia-ml.so
+gcc -g -o mig -I/usr/lib/x86_64-linux-gnu -I/usr/include mig.c -lnvidia-ml
 ```
 
 If *nvml.h* and *libnvidia-ml.so* are not in standard locations the above command will need to be adjusted accordingly.
 
 ## 2) Run the MIG detection program once on each node with MIG devices.
 
-This program will detect all MIG devices and other Nvidia GPUs and create  corresponding *gres.conf* and *cgroup_allowed_devices_file.conf* files in the working directory.
+This program will detect all MIG devices and other Nvidia GPUs and create a corresponding *gres.yml* file in the working directory. *gres.yml* can be used with a [Slurm Ansible role](https://github.com/galaxyproject/ansible-slurm) to generate a *gres.conf* file.
 
 ```
 $ nvidia-smi
@@ -67,7 +68,7 @@ $ ./mig
 GPU count 1
 Success
 $ ls
-cgroup_allowed_devices_file.conf  gres.conf  LICENSE  mig  mig.c  README.md
+gres.yml  LICENSE  mig  mig.c  README.md
 ```
 
 The contents of the files can be viewed and tweaked. Ror example, sites can change the Type attribute of the MIG devices to something more consistent with the system or  change the default list of cgroup's allowed devices:
@@ -86,39 +87,10 @@ Name=gpu Type=1g.6gb File=/dev/nvidia-caps/nvidia-cap75
 # GPU 0 MIG 3 /proc/driver/nvidia/capabilities/gpu0/mig/gi9/access
 Name=gpu Type=1g.6gb File=/dev/nvidia-caps/nvidia-cap84
 ```
-```
-$ cat cgroup_allowed_devices_file.conf 
-# GPU 0
-/dev/nvidia0
-
-# GPU 0 MIG /proc/driver/nvidia/capabilities/gpu0/mig/gi2/ci0/access
-/dev/nvidia-caps/nvidia-cap22
-
-# GPU 0 MIG /proc/driver/nvidia/capabilities/gpu0/mig/gi7/ci0/access
-/dev/nvidia-caps/nvidia-cap67
-
-# GPU 0 MIG /proc/driver/nvidia/capabilities/gpu0/mig/gi8/ci0/access
-/dev/nvidia-caps/nvidia-cap76
-
-# GPU 0 MIG /proc/driver/nvidia/capabilities/gpu0/mig/gi9/ci0/access
-/dev/nvidia-caps/nvidia-cap85
-
-/dev/null
-/dev/urandom
-/dev/zero
-/dev/cpu/*/*
-/dev/pts/*
-```
-
 
 ## 3) Update Slurm configuration from newly created files.
 
-The MIG detection program will create *gres.conf* and *cgroup_allowed_devices_file.conf* files in the working directory when it runs. These files should be moved to the Slurm configuration directory appropriate to the machine., "/etc/slurm" for example. In addition, the MIG devices discovered and populated in *gres.conf* must be added to the nodes in *slurm.conf*.
-
-```
-NodeName=p1-019 State=UNKNOWN Gres=gpu:1g.6gb:3,gpu:4g.24gb:1 CPUs=16 Boards=1 SocketsPerBoard=1 CoresPerSocket=8 ThreadsPerCore=2
-```
-
+Add text in *gres.yml* to your Ansible configuration.
 
 ## 4) Enable and configure cgroups in *slurm.conf* and *cgroups.conf*.
 
